@@ -1,0 +1,166 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local flying, noclip, invisible, esp, speed = false, false, false, false, 50
+local bv, bg
+
+-- Giao diện (GUI)
+local sg = Instance.new("ScreenGui", player.PlayerGui)
+local main = Instance.new("TextButton", sg)
+local menu = Instance.new("Frame", sg)
+local toggleFly = Instance.new("TextButton", menu)
+local toggleNoClip = Instance.new("TextButton", menu)
+local toggleInvis = Instance.new("TextButton", menu)
+local toggleESP = Instance.new("TextButton", menu)
+local input = Instance.new("TextBox", menu)
+
+-- Setup Nút chính (thanhdat GUI)
+main.Size, main.Position = UDim2.new(0, 120, 0, 40), UDim2.new(0.1, 0, 0.5, 0)
+main.BackgroundColor3, main.Text = Color3.fromRGB(0, 170, 0), "thanhdat GUI"
+main.TextColor3, main.Font, main.TextSize = Color3.new(1,1,1), 4, 18
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 8)
+
+-- Setup Menu
+menu.Size, menu.Position, menu.Visible = UDim2.new(0, 150, 0, 240), UDim2.new(0.1, 0, 0.5, 45), false
+menu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Instance.new("UICorner", menu)
+
+-- Nút Fly (Gộp chung với hiển thị tốc độ)
+toggleFly.Size, toggleFly.Position = UDim2.new(0, 130, 0, 30), UDim2.new(0, 10, 0, 10)
+toggleFly.Text = "BAY: TẮT"
+toggleFly.BackgroundColor3, toggleFly.TextColor3 = Color3.fromRGB(200, 0, 0), Color3.new(1,1,1)
+Instance.new("UICorner", toggleFly)
+
+-- Ô nhập tốc độ (Nằm ngay dưới nút Bay)
+input.Size, input.Position = UDim2.new(0, 130, 0, 30), UDim2.new(0, 10, 0, 45)
+input.PlaceholderText, input.Text = "Tốc độ bay...", "50"
+input.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+input.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", input)
+
+-- Nút Noclip
+toggleNoClip.Size, toggleNoClip.Position = UDim2.new(0, 130, 0, 30), UDim2.new(0, 10, 0, 80)
+toggleNoClip.Text, toggleNoClip.BackgroundColor3 = "NOCLIP: TẮT", Color3.fromRGB(200, 0, 0)
+toggleNoClip.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", toggleNoClip)
+
+-- Nút Tàng Hình
+toggleInvis.Size, toggleInvis.Position = UDim2.new(0, 130, 0, 30), UDim2.new(0, 10, 0, 115)
+toggleInvis.Text, toggleInvis.BackgroundColor3 = "TÀNG HÌNH: TẮT", Color3.fromRGB(200, 0, 0)
+toggleInvis.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", toggleInvis)
+
+-- Nút Định Vị
+toggleESP.Size, toggleESP.Position = UDim2.new(0, 130, 0, 30), UDim2.new(0, 10, 0, 150)
+toggleESP.Text, toggleESP.BackgroundColor3 = "ĐỊNH VỊ: TẮT", Color3.fromRGB(200, 0, 0)
+toggleESP.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", toggleESP)
+
+-- Xử lý cập nhật tốc độ tức thì
+input:GetPropertyChangedSignal("Text"):Connect(function()
+    local val = tonumber(input.Text)
+    if val then
+        speed = val
+    end
+end)
+
+-- Hệ thống Di chuyển (Drag)
+local drag, start, pos
+main.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        drag, start, pos = true, i.Position, main.Position
+    end
+end)
+UIS.InputChanged:Connect(function(i)
+    if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        local d = i.Position - start
+        main.Position = UDim2.new(pos.X.Scale, pos.X.Offset + d.X, pos.Y.Scale, pos.Y.Offset + d.Y)
+        menu.Position = UDim2.new(main.Position.X.Scale, main.Position.X.Offset, main.Position.Y.Scale, main.Position.Y.Offset + 45)
+    end
+end)
+UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end end)
+
+main.MouseButton1Click:Connect(function() menu.Visible = not menu.Visible end)
+
+-- XỬ LÝ BAY (FLY)
+toggleFly.MouseButton1Click:Connect(function()
+    local char = player.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    
+    flying = not flying
+    if flying then
+        toggleFly.Text, toggleFly.BackgroundColor3 = "BAY: BẬT", Color3.fromRGB(0, 200, 0)
+        hum.PlatformStand = true
+        bg = Instance.new("BodyGyro", root)
+        bv = Instance.new("BodyVelocity", root)
+        bg.maxTorque, bv.maxForce = Vector3.new(9e9,9e9,9e9), Vector3.new(9e9,9e9,9e9)
+        
+        task.spawn(function()
+            while flying do
+                RunService.RenderStepped:Wait()
+                bv.velocity = camera.CFrame.LookVector * speed
+                bg.cframe = camera.CFrame
+            end
+        end)
+    else
+        toggleFly.Text, toggleFly.BackgroundColor3 = "BAY: TẮT", Color3.fromRGB(200, 0, 0)
+        hum.PlatformStand = false
+        if bv then bv:Destroy() end
+        if bg then bg:Destroy() end
+    end
+end)
+
+-- Các chức năng khác giữ nguyên logic
+toggleNoClip.MouseButton1Click:Connect(function()
+    noclip = not noclip
+    toggleNoClip.Text = noclip and "NOCLIP: BẬT" or "NOCLIP: TẮT"
+    toggleNoClip.BackgroundColor3 = noclip and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+end)
+
+RunService.Stepped:Connect(function()
+    if noclip and player.Character then
+        for _, part in pairs(player.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end)
+
+toggleInvis.MouseButton1Click:Connect(function()
+    invisible = not invisible
+    toggleInvis.Text = invisible and "TÀNG HÌNH: BẬT" or "TÀNG HÌNH: TẮT"
+    toggleInvis.BackgroundColor3 = invisible and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+    if player.Character then
+        for _, v in pairs(player.Character:GetDescendants()) do
+            if v:IsA("BasePart") or v:IsA("Decal") then v.Transparency = invisible and 1 or 0 end
+        end
+    end
+end)
+
+toggleESP.MouseButton1Click:Connect(function()
+    esp = not esp
+    toggleESP.Text = esp and "ĐỊNH VỊ: BẬT" or "ĐỊNH VỊ: TẮT"
+    toggleESP.BackgroundColor3 = esp and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+end)
+
+RunService.RenderStepped:Connect(function()
+    if esp then
+        for _, v in pairs(Players:GetPlayers()) do
+            if v ~= player and v.Character then
+                local h = v.Character:FindFirstChild("ESPHighlight") or Instance.new("Highlight", v.Character)
+                h.Name = "ESPHighlight"
+                h.FillColor = Color3.fromRGB(255, 0, 0)
+            end
+        end
+    else
+        for _, v in pairs(Players:GetPlayers()) do
+            if v.Character and v.Character:FindFirstChild("ESPHighlight") then
+                v.Character.ESPHighlight:Destroy()
+            end
+        end
+    end
+end)
